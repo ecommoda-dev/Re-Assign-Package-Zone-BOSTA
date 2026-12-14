@@ -26,7 +26,7 @@
       "tool": "metafields_change",
       "result": null,
       "stage": null,
-      "desc": "السجل المشترك لتغيّر حالة S1/S2 — بيتكتب بعد التحويل الناجح (extra.source = re_assign_package_zone_bosta)"
+      "desc": "السجل المشترك لتغيّر حالة S1/S2 والمندوب — بيتكتب بعد التحويل الناجح (extra.sourceTool = re_assign_package_zone_bosta من v1.2.0؛ extra.source للتوافق)"
     }
   }
 }

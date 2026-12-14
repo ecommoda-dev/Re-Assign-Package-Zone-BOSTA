@@ -4,7 +4,15 @@
 // Worker: re-assign-package-zone-bosta-worker
 // Tool:   تحويل شحنة من (مناديب / شو روم) إلى بوسطة — `Ready` → `Confirmed`
 //
-// skills: worker-builder v3.10.0 · constants v3.1.0 · order-lifecycle v1.8.0 · shopify-graphql-helper v1.1.0
+// skills: worker-builder v4.5.0 · constants v6.4.0 · order-lifecycle v1.18.0 · shopify-graphql-helper v1.1.0 — 14-12-2026
+//
+// 🔴 **v1.2.0 (14-12-2026) — شكل صف `metafields_change` بقى زي `order_status`/`order_cancel`**
+//    (بلاغ ORDER-PRINTER-ZONE-REASSIGN-SOURCETOOL-ISSUE §3-§4): `extra.sourceTool` + `metafieldKey` +
+//    `newValue` + `workerTimestamp` في أول مستوى. قبل كده الصف كان من غير `sourceTool` والمفتاح في
+//    `extra.field` بس، فـ Rule 9 كانت بتعدّيه كأنه صف Flow وبتعد كل تحويل **مرتين** (79 صف 25-10 → 14-12-2026،
+//    كلهم ليهم توأم Flow). + صف تاني للمندوب `courier` لما يتغيّر فعلاً (Flow بيتابعه — زي `order_status`).
+//    `zone` وعلامة التحويل مفيش ليهم صف: Flow مابيتابعهمش، وتفاصيلهم في صف `reassign_to_bosta` (`extra.before/after`).
+//    `source` و`field` و`machine` و`result` فضلوا للتوافق الرجوعي. الصفوف القديمة: `fix-reassign-sourcetool.sql`.
 //
 // 🔴 **الريبو ده Worker وبس.** الواجهة هي `Re-Assign-Package-Zone-BOSTA.html`
 //    جوّه هب مركز عمليات الشحن والتحصيل (قسم «أدوات أخرى») — نسخة وحيدة.
@@ -41,7 +49,7 @@
 //    الـ Worker ده مالوش `verify_employee`/`log_logout` عن قصد.
 // ══════════════════════════════════════════════════════════════
 const TOOL_NAME      = 're_assign_package_zone_bosta';
-const WORKER_VERSION = '1.1.0';
+const WORKER_VERSION = '1.2.0';
 const SECRET_GROUP   = 'delivery_cod_ops';
 
 // ─── §CONSTANTS::status — القيم الحرفية (casing وعلامات الترقيم load-bearing) ───
@@ -705,14 +713,26 @@ async function handleReassign(request, env) {
   });
 
   // السجل المشترك لتغيّر حالة S1/S2 (worker-builder Step 5B قاعدة ٣) — بس لو الحالة اتغيّرت فعلاً
+  // ⚠️ `sourceTool` + `metafieldKey` + `newValue` + `workerTimestamp` في أول مستوى — نفس شكل `order_status`.
+  //    Rule 9 (order-lifecycle) بتعتمد على `sourceTool` عشان تفرّق صف الأداة عن صف Flow. `source`/`field` للتوافق.
+  const mfRow = (c, notes) => ({
+    tool: 'metafields_change', type: 'update', ...ctx,
+    valueBefore: c.from ?? null, valueAfter: c.to,
+    notes,
+    extra: {
+      sourceTool: TOOL_NAME, metafieldKey: c.key, newValue: c.to, workerTimestamp: new Date().toISOString(),
+      source: TOOL_NAME, field: c.key, machine: ev.machine.toUpperCase(), result: status, workerVersion: WORKER_VERSION,
+    },
+  });
   let logError2 = null;
   if (changed && after[statusChange.alias] === statusChange.to) {
-    logError2 = await safeWrite(env.DB, {
-      tool: 'metafields_change', type: 'update', ...ctx,
-      valueBefore: statusChange.from, valueAfter: statusChange.to,
-      notes: 'تحويل الشحنة إلى بوسطة',
-      extra: { source: TOOL_NAME, field: statusChange.key, machine: ev.machine.toUpperCase(), result: status, workerVersion: WORKER_VERSION },
-    });
+    logError2 = await safeWrite(env.DB, mfRow(statusChange, 'تحويل الشحنة إلى بوسطة'));
+    // صف المندوب — بس لو اتغيّر فعلاً وشوبيفاي أكدته (Flow بيتابع `courier`).
+    const courierChange = plan.changes.find(c => c.key === 'courier');
+    if (courierChange && courierChange.from !== courierChange.to && after.courier === courierChange.to) {
+      const e2 = await safeWrite(env.DB, mfRow(courierChange, 'تحويل الشحنة إلى بوسطة (المندوب)'));
+      logError2 = logError2 || e2;
+    }
   }
   const logged = logError === null && logError2 === null;
 
