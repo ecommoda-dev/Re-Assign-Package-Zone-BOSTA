@@ -2,12 +2,12 @@
 
 # تحويل الشحنة إلى بوسطة — Re-Assign Package Zone BOSTA (`Re-Assign-Package-Zone-BOSTA`)
 
-![version](https://img.shields.io/badge/worker-v1.1.0-blue)
+![version](https://img.shields.io/badge/worker-v1.2.0-blue)
 
 **بتعمل إيه:** Worker بيدور على أوردر (برقمه أو بـ Order ID من الباركود)، **بيحكم هو** إذا كان مؤهل
 يتحوّل لبوسطة، وبيكتب التحويل على شوبيفاي بنداء واحد ذرّي.
 **مين بيستخدمها:** الشحن والتحصيل — من جوّه هب `Delivery-COD-Operations-Center` (قسم «أدوات أخرى»).
-**الإصدار:** `v1.1.0` (`WORKER_VERSION` في `index.js`)
+**الإصدار:** `v1.2.0` (`WORKER_VERSION` في `index.js`)
 
 > 🔴 **الريبو ده Worker وبس.** الواجهة `Re-Assign-Package-Zone-BOSTA.html` عايشة في ريبو
 > `Delivery-COD-Operations-Center` وهي **النسخة الوحيدة** (نفس نمط `Partial-Delivery` و`Courier-Names`).
@@ -77,7 +77,8 @@ tool في D1 : re_assign_package_zone_bosta   ← reassign_to_bosta · rejected 
   |---|---|---|
   | `re_assign_package_zone_bosta` / `reassign_to_bosta` | النداء وصل لشوبيفاي | `success` · `warning` · `error` |
   | `re_assign_package_zone_bosta` / `rejected` | اتوقف **قبل** أي كتابة | `rejected` · `already` |
-  | `metafields_change` / `update` | الحالة اتغيّرت فعلاً (`extra.source = re_assign_package_zone_bosta` · `field` · `machine`) | `success` · `warning` |
+  | `metafields_change` / `update` | الحالة اتغيّرت فعلاً — **من v1.2.0:** `extra = { sourceTool: 're_assign_package_zone_bosta', metafieldKey: 'manual_status' \| 'status_2_r_e', newValue, workerTimestamp, source, field, machine, result, workerVersion }` + **صف تاني** لـ `courier` لما اتغيّر (`metafieldKey: 'courier'`, `newValue: 'Bosta'`). `zone` وعلامة التحويل مفيش ليهم صف (Flow مابيتابعهمش) | `success` · `warning` |
+  | ⚠️ قبل v1.2.0 | صف الحالة كان من غير `sourceTool`/`metafieldKey`/`newValue` (المفتاح في `field` بس) فـ Rule 9 كانت بتعدّه مرتين مع توأم Flow (79 صف، 79/79 ليهم توأم). اتصحّح بـ `fix-reassign-sourcetool.sql` بعد نشر v1.2.0 وبعد Time Travel bookmark | |
 - ⛔ **صفر اسم عميل/تليفون/عنوان في أي صف.** العميل بيتعرض في الشاشة بس.
 - ⚠️ الاستعلامات اللي بتعدّ التحويلات لازم تفلتر على `extra.result` مش `type` لوحده.
 
@@ -111,13 +112,16 @@ node check-log-values.mjs       # قيم اللوج — exit 0
 
 | المهارة | الإصدار وقت آخر تعديل |
 |---|---|
-| ecommoda-worker-builder | **v3.10.0** |
-| ecommoda-constants | **v3.1.0** |
-| ecommoda-order-lifecycle | **v1.8.0** — ⚠️ الانتقال `Ready → Confirmed` مش في جدولها (قرار أحمد) |
+| ecommoda-worker-builder | **v4.5.0** |
+| ecommoda-constants | **v6.4.0** |
+| ecommoda-order-lifecycle | **v1.18.0** — Rule 9 (شكل صف `metafields_change`). ⚠️ الانتقال `Ready → Confirmed` مش في جدولها (قرار أحمد) |
 | shopify-graphql-helper | **v1.1.0** |
 
 > ⚠️ **بصمة v1.1.0 (26-10-2026):** تعديل الـ Worker في النسخة دي كان **توسيع `buildLogFilterSQL`** (`results` · `orderName` · `notes`) و`getLogOptions` + مفتاح ترتيب `type` — **ما اتراجعش على نسخ أحدث من المهارات** (الجدول فوق ما اتحدّثش عن قصد: ادعاء مراجعة ما حصلتش أسوأ من بصمة قديمة). الواجهة (في ريبو الهب) اتراجعت على `ecommoda-html-builder` v8.5.0. 🔴 `buildLogFilterSQL` هنا **انحرفت** عن النسخة في `ecommoda-worker-builder` → `references/shared-functions.md` بالباراميترات التلاتة — لو اتقرر تتعمم، تتنقل للمهارة (قرار أحمد).
 
-آخر تحديث: 26-10-2026 — 10:40
+آخر مطابقة: 14-12-2026 · `index.js` v1.2.0 (تعديل 14-12-2026: شكل صف `metafields_change` + صف `courier`؛ `docs/worker-check.mjs` ٨٨/٨٨)
+🔴 معلّقة: — لا شيء
+
+آخر تحديث: 14-12-2026 — v1.2.0
 
 </div>
