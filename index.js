@@ -4,7 +4,11 @@
 // Worker: re-assign-package-zone-bosta-worker
 // Tool:   تحويل شحنة من (مناديب / شو روم) إلى بوسطة — `Ready` → `Confirmed`
 //
-// skills: worker-builder v4.5.0 · constants v6.4.0 · order-lifecycle v1.18.0 · shopify-graphql-helper v1.1.0 — 14-12-2026
+// skills: worker-builder v4.5.0 · constants v6.5.0 · order-lifecycle v1.18.0 · shopify-graphql-helper v3.4.0 — 27-12-2026
+//
+// 🔴 **v1.3.0 (27-12-2026) — Shopify Admin API 2026-01 → 2026-10** (`ecommoda-constants` §1 · `shopify-graphql-helper`
+//    v3.4.0 §1B): رقم الإصدار في URL الـ shopifyGQL بس. 5 مستندات GraphQL اتفحصت على سكيما 2026-10 وكلها سليمة
+//    (بما فيها `metafieldsSet` بـ `compareDigest`). مفيش gate على `displayFulfillmentStatus` · صفر تغيير منطق.
 //
 // 🔴 **v1.2.0 (14-12-2026) — شكل صف `metafields_change` بقى زي `order_status`/`order_cancel`**
 //    (بلاغ ORDER-PRINTER-ZONE-REASSIGN-SOURCETOOL-ISSUE §3-§4): `extra.sourceTool` + `metafieldKey` +
@@ -49,7 +53,7 @@
 //    الـ Worker ده مالوش `verify_employee`/`log_logout` عن قصد.
 // ══════════════════════════════════════════════════════════════
 const TOOL_NAME      = 're_assign_package_zone_bosta';
-const WORKER_VERSION = '1.2.0';
+const WORKER_VERSION = '1.3.0';
 const SECRET_GROUP   = 'delivery_cod_ops';
 
 // ─── §CONSTANTS::status — القيم الحرفية (casing وعلامات الترقيم load-bearing) ───
@@ -396,7 +400,7 @@ async function shopifyGQL(env, token, query, variables = {}, opName = 'shopify',
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     let resp, text;
     try {
-      resp = await fetch(`https://${env.SHOP_DOMAIN}/admin/api/2026-01/graphql.json`, {
+      resp = await fetch(`https://${env.SHOP_DOMAIN}/admin/api/2026-10/graphql.json`, {
         method:  'POST',
         headers: { 'Content-Type': 'application/json', 'X-Shopify-Access-Token': token },
         body:    JSON.stringify({ query, variables }),
