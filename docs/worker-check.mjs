@@ -72,7 +72,7 @@ sec('① الحماية');
   let x = await get('action=get_config', env, {}); is(x.r.status === 401, 'بلا Authorization → 401');
   x = await get('action=get_config', { ...env, WORKER_SECRET: undefined }); is(x.r.status === 500 && /غير مضبوط/.test(x.j.error), 'سر غايب → 500 مش "Bearer undefined" مقبول');
   x = await get('action=get_config', env, { ...H, Authorization: 'Bearer undefined' }); is(x.r.status === 401, '"Bearer undefined" مرفوض والسر موجود');
-  x = await get('action=get_config'); is(x.j.version === '1.3.0' && x.j.tool === 're_assign_package_zone_bosta', 'get_config بيرجّع النسخة والـ tool');
+  x = await get('action=get_config'); is(x.j.version === '1.4.0' && x.j.tool === 're_assign_package_zone_bosta', 'get_config بيرجّع النسخة والـ tool');
   x = await get('action=get_config', env, { ...H, Origin: 'https://evil.example' }); is(x.r.headers.get('Access-Control-Allow-Origin') === 'https://ecommoda-dev.github.io', 'CORS صارم — أصل غريب مابيتعكسش');
 }
 
@@ -226,6 +226,7 @@ sec('⑦ التشخيص والسجل');
   is(byLabel['صلاحيات التطبيق'].ok, 'diag بيفحص write_orders');
   is(!JSON.stringify(x.j).includes('"sec"') && !/Bearer/.test(JSON.stringify(x.j)), 'diag مابيرجّعش قيمة السر');
   is(/بصمة [0-9a-f]{8}/.test(byLabel['بصمة WORKER_SECRET'].detail), 'بصمة السر (٨ hex)');
+  is('تطبيق شوبيفاي (Custom App)' in byLabel && 'شوبيفاي API version' in byLabel && /المطلوب 2026-10/.test(byLabel['شوبيفاي API version'].detail), 'diag فيه سطري Custom App و API version (v1.4.0)');
   const l = await get('action=get_logs_export'); is(l.j.cap === 2000 && 'truncated' in l.j && 'total' in l.j, 'get_logs_export بيرجّع cap/total/truncated');
 }
 
@@ -246,6 +247,10 @@ sec('⑧ السجل — فلاتر الأعمدة (v1.1.0)');
   is(x.j.ok && seen.some(c => /COUNT\(\*\)/.test(c.sql) && /json_extract/.test(c.sql)), 'get_logs_count بياخد نفس فلتر النتيجة (مصدر واحد)');
   x = await get('action=get_logs&sortBy=bogus%3B%20DROP%20TABLE%20logs', e2);
   is(x.j.ok && seen.some(c => /ORDER BY timestamp DESC/.test(c.sql)), 'مفتاح ترتيب مش في القايمة بيرجع للافتراضي بلا خطأ');
+  seen.length = 0;
+  x = await get('action=get_logs&limit=abc&offset=-5', e2);   // v1.4.0 — حراسة parseInt
+  const qq = seen.find(c => /LIMIT \? OFFSET \?/.test(c.sql));
+  is(x.j.ok && qq && qq.a.slice(-2).join(',') === '100,0', 'limit/offset باظين → الافتراضي (100 · 0) مش NaN');
   x = await get('action=get_log_options', e2);
   is(x.j.ok && x.j.employees.length === 2 && x.j.employees[0].value === 'Ahmed_Ibraheem' && x.j.employees[0].count === 3, 'get_log_options بيرجّع الموظفين بعدّادهم');
   is(seen.some(c => /GROUP BY employee/.test(c.sql) && /NOT IN \('login','logout'\)/.test(c.sql)), 'قايمة الموظفين مستثني منها login/logout');
@@ -253,7 +258,7 @@ sec('⑧ السجل — فلاتر الأعمدة (v1.1.0)');
   is(x.r.status === 500 && /DB/.test(x.j.error), 'من غير D1 → رسالة باسم الـ binding');
   x = await get('action=get_log_options', env, { Origin: 'https://ecommoda-dev.github.io' });
   is(x.r.status === 401, 'get_log_options محمي بالسر');
-  x = await get('action=get_config'); is(x.j.version === '1.3.0', 'النسخة 1.3.0');
+  x = await get('action=get_config'); is(x.j.version === '1.4.0', 'النسخة 1.4.0');
 }
 
 console.log(`\n${fail ? '❌' : '✅'} عدّى ${pass} · فشل ${fail}`);

@@ -2,7 +2,8 @@
   "tool": "re_assign_package_zone_bosta",
   "since": "index.js v1.0.0",
   "logAnchors": [
-    "safeWrite"
+    "safeWrite",
+    "mfRow"
   ],
   "types": {
     "reassign_to_bosta": {
