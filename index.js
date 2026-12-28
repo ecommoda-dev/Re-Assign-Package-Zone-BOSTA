@@ -4,7 +4,11 @@
 // Worker: re-assign-package-zone-bosta-worker
 // Tool:   تحويل شحنة من (مناديب / شو روم) إلى بوسطة — `Ready` → `Confirmed`
 //
-// skills: worker-builder v4.5.0 · constants v6.5.0 · order-lifecycle v1.18.0 · shopify-graphql-helper v3.4.0 — 27-12-2026
+// skills: worker-builder v4.6.1 · constants v6.5.0 · order-lifecycle v1.18.0 · shopify-graphql-helper v3.4.0 — 28-12-2026
+//
+// 🔴 **v1.4.0 (28-12-2026) — worker-builder v4.6.1:** ثابت `SHOPIFY_API_VERSION` واحد للنداء ولـ `diag` ·
+//    سطرين في `diag` (اسم الـ Custom App · الـ API version المطلوب مقابل الفعلي من هيدر `X-Shopify-API-Version`) ·
+//    `limit`/`offset` في `get_logs` بحراسة `Number.isFinite` + clamp (نفس الافتراضي ١٠٠ ونفس السقف ١٠٠). صفر تغيير في الأهلية والكتابة.
 //
 // 🔴 **v1.3.0 (27-12-2026) — Shopify Admin API 2026-01 → 2026-10** (`ecommoda-constants` §1 · `shopify-graphql-helper`
 //    v3.4.0 §1B): رقم الإصدار في URL الـ shopifyGQL بس. 5 مستندات GraphQL اتفحصت على سكيما 2026-10 وكلها سليمة
@@ -53,7 +57,10 @@
 //    الـ Worker ده مالوش `verify_employee`/`log_logout` عن قصد.
 // ══════════════════════════════════════════════════════════════
 const TOOL_NAME      = 're_assign_package_zone_bosta';
-const WORKER_VERSION = '1.3.0';
+const WORKER_VERSION = '1.4.0';
+// `ecommoda-constants` §1 — ثابت واحد بيستخدمه `shopifyGQL` و`diag` مع بعض (worker-builder Step 5A ⑨):
+// نسخة مكتوبة مرتين بتخلّي `diag` يكدب.
+const SHOPIFY_API_VERSION = '2026-10';
 const SECRET_GROUP   = 'delivery_cod_ops';
 
 // ─── §CONSTANTS::status — القيم الحرفية (casing وعلامات الترقيم load-bearing) ───
@@ -400,7 +407,7 @@ async function shopifyGQL(env, token, query, variables = {}, opName = 'shopify',
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     let resp, text;
     try {
-      resp = await fetch(`https://${env.SHOP_DOMAIN}/admin/api/2026-10/graphql.json`, {
+      resp = await fetch(`https://${env.SHOP_DOMAIN}/admin/api/${SHOPIFY_API_VERSION}/graphql.json`, {
         method:  'POST',
         headers: { 'Content-Type': 'application/json', 'X-Shopify-Access-Token': token },
         body:    JSON.stringify({ query, variables }),
@@ -446,6 +453,37 @@ async function shopifyGQL(env, token, query, variables = {}, opName = 'shopify',
     return data;
   }
   throw lastErr || new Error(`${opName}: فشل غير معروف`);
+}
+
+// ─── §DIAG::shopifyApp — سطرين إلزاميين في `?action=diag` (worker-builder Step 5A ⑨) ───
+// ① أنهي Custom App الـ Worker واخد منه صلاحياته ② الإصدار المطلوب ↔ اللي شوبيفاي نفّذت بيه فعلًا.
+// مستقلة بنداءها: مابتحتاجش تعديل في `shopifyGQL`، ومابترميش — الفشل سطر أحمر لوحده.
+// منسوخة كما هي من `templates/worker-skeleton.js` — والإصدار من نفس ثابت `SHOPIFY_API_VERSION`.
+async function diagShopifyApp(env, token, apiVersion) {
+  const A = 'تطبيق شوبيفاي (Custom App)', V = 'شوبيفاي API version';
+  try {
+    const resp = await fetch(`https://${env.SHOP_DOMAIN}/admin/api/${apiVersion}/graphql.json`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Shopify-Access-Token': token },
+      body: JSON.stringify({ query: '{ currentAppInstallation { app { title apiKey } } }' }),
+    });
+    const served = resp.headers.get('X-Shopify-API-Version');
+    const version = {
+      ok: served === apiVersion, label: V,
+      detail: served
+        ? `المطلوب ${apiVersion} · الفعلي ${served}` + (served === apiVersion ? '' : ' — الأداة شغّالة على إصدار غير المكتوب في الكود')
+        : `المطلوب ${apiVersion} · شوبيفاي ما رجّعتش الهيدر X-Shopify-API-Version`,
+    };
+    const data = await resp.json().catch(() => null);
+    const app = data?.data?.currentAppInstallation?.app;
+    const why = data?.errors?.map?.(e => e.message).join(' | ') || `HTTP ${resp.status}`;
+    return [
+      { ok: !!app?.title, label: A, detail: app?.title ? `${app.title} · Client ID ${app.apiKey}` : `تعذّر — ${why}` },
+      version,
+    ];
+  } catch (e) {
+    return [{ ok: false, label: A, detail: e.message }, { ok: false, label: V, detail: `المطلوب ${apiVersion} · ${e.message}` }];
+  }
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -780,6 +818,9 @@ async function handleDiag(env, request) {
   try {
     const token = await getAccessToken(env);
     push(true, 'شوبيفاي OAuth', 'التوكن اتجاب');
+    // 🔴 سطرين إلزاميين (worker-builder v4.6.0 · Step 5A ⑨): اسم الـ Custom App، والإصدار
+    //    المطلوب ↔ الفعلي من هيدر `X-Shopify-API-Version`. الدالة مابترميش.
+    checks.push(...await diagShopifyApp(env, token, SHOPIFY_API_VERSION));
     const costLog = [];
     const sc = await shopifyGQL(env, token, `{ currentAppInstallation { accessScopes { handle } } }`, {}, 'diag_scopes', costLog);
     const scopes = (sc.data.currentAppInstallation?.accessScopes || []).map(x => x.handle);
@@ -863,10 +904,14 @@ export default {
         assertEnvDb(env);
         const filters = logParamsFrom(url, TOOL_NAME);
         if (action === 'get_logs') {
+          // 🔴 parseInt('abc') → NaN · Math.min(NaN,100) → NaN → بيوصل لـ D1 كـ bind ويرجّع خطأ غامض
+          //    (shared-functions.md). نفس الافتراضي (١٠٠ / ٠) ونفس السقف (١٠٠).
+          const limitRaw  = parseInt(url.searchParams.get('limit')  || '100', 10);
+          const offsetRaw = parseInt(url.searchParams.get('offset') || '0', 10);
           const entries = await getLogs(env.DB, {
             ...filters,
-            limit:   parseInt(url.searchParams.get('limit')  || '100', 10),
-            offset:  parseInt(url.searchParams.get('offset') || '0', 10),
+            limit:   Number.isFinite(limitRaw)  ? Math.min(Math.max(limitRaw, 1), 100) : 100,
+            offset:  Number.isFinite(offsetRaw) ? Math.max(offsetRaw, 0) : 0,
             sortBy:  url.searchParams.get('sortBy'),
             sortDir: url.searchParams.get('sortDir'),
           });
