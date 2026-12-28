@@ -2,12 +2,12 @@
 
 # تحويل الشحنة إلى بوسطة — Re-Assign Package Zone BOSTA (`Re-Assign-Package-Zone-BOSTA`)
 
-![version](https://img.shields.io/badge/worker-v1.2.0-blue)
+![version](https://img.shields.io/badge/worker-v1.3.0-blue)
 
 **بتعمل إيه:** Worker بيدور على أوردر (برقمه أو بـ Order ID من الباركود)، **بيحكم هو** إذا كان مؤهل
 يتحوّل لبوسطة، وبيكتب التحويل على شوبيفاي بنداء واحد ذرّي.
 **مين بيستخدمها:** الشحن والتحصيل — من جوّه هب `Delivery-COD-Operations-Center` (قسم «أدوات أخرى»).
-**الإصدار:** `v1.2.0` (`WORKER_VERSION` في `index.js`)
+**الإصدار:** `v1.3.0` (`WORKER_VERSION` في `index.js`)
 
 > 🔴 **الريبو ده Worker وبس.** الواجهة `Re-Assign-Package-Zone-BOSTA.html` عايشة في ريبو
 > `Delivery-COD-Operations-Center` وهي **النسخة الوحيدة** (نفس نمط `Partial-Delivery` و`Courier-Names`).
@@ -113,14 +113,16 @@ node check-log-values.mjs       # قيم اللوج — exit 0
 | المهارة | الإصدار وقت آخر تعديل |
 |---|---|
 | ecommoda-worker-builder | **v4.5.0** |
-| ecommoda-constants | **v6.4.0** |
+| ecommoda-constants | **v6.5.0** (§1 API Version فقط — باقي البنود ماتراجعتش) |
 | ecommoda-order-lifecycle | **v1.18.0** — Rule 9 (شكل صف `metafields_change`). ⚠️ الانتقال `Ready → Confirmed` مش في جدولها (قرار أحمد) |
-| shopify-graphql-helper | **v1.1.0** |
+| shopify-graphql-helper | **v3.4.0** (§1B ترقية 2026-10 فقط — باقي البنود ماتراجعتش) |
 
 > ⚠️ **بصمة v1.1.0 (26-10-2026):** تعديل الـ Worker في النسخة دي كان **توسيع `buildLogFilterSQL`** (`results` · `orderName` · `notes`) و`getLogOptions` + مفتاح ترتيب `type` — **ما اتراجعش على نسخ أحدث من المهارات** (الجدول فوق ما اتحدّثش عن قصد: ادعاء مراجعة ما حصلتش أسوأ من بصمة قديمة). الواجهة (في ريبو الهب) اتراجعت على `ecommoda-html-builder` v8.5.0. 🔴 `buildLogFilterSQL` هنا **انحرفت** عن النسخة في `ecommoda-worker-builder` → `references/shared-functions.md` بالباراميترات التلاتة — لو اتقرر تتعمم، تتنقل للمهارة (قرار أحمد).
 
-آخر مطابقة: 14-12-2026 · `index.js` v1.2.0 (تعديل 14-12-2026: شكل صف `metafields_change` + صف `courier`؛ `docs/worker-check.mjs` ٨٨/٨٨)
+آخر مطابقة: 27-12-2026 · `index.js` v1.3.0 (Shopify Admin API `2026-01` → `2026-10` بس — 5 مستندات GraphQL اتفحصت على 2026-10؛ `docs/worker-check.mjs` ٨٨/٨٨)
 🔴 معلّقة: — لا شيء
+
+آخر تحديث: 27-12-2026 — v1.3.0 (Shopify Admin API `2026-01` → `2026-10` — رقم الإصدار بس)
 
 آخر تحديث: 14-12-2026 — v1.2.0
 

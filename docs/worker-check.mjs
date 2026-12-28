@@ -72,7 +72,7 @@ sec('① الحماية');
   let x = await get('action=get_config', env, {}); is(x.r.status === 401, 'بلا Authorization → 401');
   x = await get('action=get_config', { ...env, WORKER_SECRET: undefined }); is(x.r.status === 500 && /غير مضبوط/.test(x.j.error), 'سر غايب → 500 مش "Bearer undefined" مقبول');
   x = await get('action=get_config', env, { ...H, Authorization: 'Bearer undefined' }); is(x.r.status === 401, '"Bearer undefined" مرفوض والسر موجود');
-  x = await get('action=get_config'); is(x.j.version === '1.2.0' && x.j.tool === 're_assign_package_zone_bosta', 'get_config بيرجّع النسخة والـ tool');
+  x = await get('action=get_config'); is(x.j.version === '1.3.0' && x.j.tool === 're_assign_package_zone_bosta', 'get_config بيرجّع النسخة والـ tool');
   x = await get('action=get_config', env, { ...H, Origin: 'https://evil.example' }); is(x.r.headers.get('Access-Control-Allow-Origin') === 'https://ecommoda-dev.github.io', 'CORS صارم — أصل غريب مابيتعكسش');
 }
 
@@ -253,7 +253,7 @@ sec('⑧ السجل — فلاتر الأعمدة (v1.1.0)');
   is(x.r.status === 500 && /DB/.test(x.j.error), 'من غير D1 → رسالة باسم الـ binding');
   x = await get('action=get_log_options', env, { Origin: 'https://ecommoda-dev.github.io' });
   is(x.r.status === 401, 'get_log_options محمي بالسر');
-  x = await get('action=get_config'); is(x.j.version === '1.2.0', 'النسخة 1.2.0');
+  x = await get('action=get_config'); is(x.j.version === '1.3.0', 'النسخة 1.3.0');
 }
 
 console.log(`\n${fail ? '❌' : '✅'} عدّى ${pass} · فشل ${fail}`);
